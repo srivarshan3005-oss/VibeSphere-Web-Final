@@ -27,5 +27,13 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @EntityGraph(attributePaths = "user")
     Optional<Post> findWithUserById(Long id);
 
+    @EntityGraph(attributePaths = "user")
+    List<Post> findByVisibilityAndUser_IdNotIn(String visibility, java.util.Collection<Long> excludedUserIds, Pageable pageable);
+
+    @EntityGraph(attributePaths = "user")
+    List<Post> findByMediaUrl(String mediaUrl);
+
+    boolean existsByMediaUrlAndVisibility(String mediaUrl, String visibility);
+
     long countByUser_Id(Long userId);
 }

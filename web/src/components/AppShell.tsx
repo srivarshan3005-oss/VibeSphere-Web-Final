@@ -7,11 +7,16 @@ import { ConfirmDialog } from './Dialog';
 import ThemeSwitch from './ThemeSwitch';
 import { useAuth } from '../auth/authContext';
 import { useOnline } from '../hooks/useOnline';
+import { useUnreadCount } from '../hooks/useUnreadCount';
 import { useTheme } from '../theme/themeContext';
 
 const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: 'Home', icon: 'home', end: true },
   { to: '/explore', label: 'Explore', icon: 'search' },
+  { to: '/worlds', label: 'Worlds', icon: 'home' },
+  { to: '/life', label: 'Life', icon: 'flag' },
+  { to: '/humanity', label: 'Mind', icon: 'comment' },
+  { to: '/earth', label: 'Earth', icon: 'flag' },
   { to: '/create', label: 'Create', icon: 'plus' },
   { to: '/profile', label: 'Profile', icon: 'user' },
 ];
@@ -34,6 +39,7 @@ export default function AppShell() {
   const { resolved, setMode } = useTheme();
   const online = useOnline();
   const [confirmOut, setConfirmOut] = useState(false);
+  const unread = useUnreadCount(Boolean(user));
 
   return (
     <div className="shell">
@@ -43,6 +49,10 @@ export default function AppShell() {
 
       <header className="topbar">
         <Brand />
+        <Link to="/notifications" className="icon-btn notif-link" aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}>
+          <Icon name="alert" size={22} />
+          {unread > 0 ? <span className="notif-badge" aria-hidden="true">{unread > 99 ? '99+' : unread}</span> : null}
+        </Link>
         <button
           type="button"
           className="icon-btn"

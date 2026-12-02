@@ -1,6 +1,7 @@
 package com.vibesphere.api.post;
 
 import com.vibesphere.api.comment.CommentRepository;
+import com.vibesphere.api.safety.BlockService;
 import com.vibesphere.api.user.AppUser;
 import com.vibesphere.api.user.UserRepository;
 import jakarta.validation.Valid;
@@ -19,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/posts")
@@ -39,8 +41,10 @@ public class PostController {
     private final UserRepository users;
     private final PostService postService;
     private final PostAccess access;
+    private final BlockService blocks;
 
-    public PostController(PostRepository posts, LikeRepository likes, CommentRepository comments, UserRepository users, PostService postService, PostAccess access) {
+    public PostController(PostRepository posts, LikeRepository likes, CommentRepository comments, UserRepository users, PostService postService, PostAccess access, BlockService blocks) {
+        this.blocks = blocks;
         this.posts = posts;
         this.likes = likes;
         this.comments = comments;
@@ -68,7 +72,11 @@ public class PostController {
     /** Public feed. Defaults (page 0, size 50) keep the original behaviour; the mobile app passes page/size. */
     @GetMapping
     public List<PostDto> feed(Authentication a, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
-        return postService.toDtos(posts.findByVisibility("PUBLIC", page(page, size)), optionalMe(a));
+        AppUser me = optionalMe(a);
+        Set<Long> hidden = me == null ? Set.of() : blocks.hiddenFor(me.getId()); // blocked in either direction
+        var list = hidden.isEmpty() ? posts.findByVisibility("PUBLIC", page(page, size))
+                : posts.findByVisibilityAndUser_IdNotIn("PUBLIC", hidden, page(page, size));
+        return postService.toDtos(list, me);
     }
 
     @PostMapping
@@ -108,6 +116,7 @@ public class PostController {
         AppUser u = requireMe(a);
         Post p = posts.findWithUserById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Post not found"));
         access.requireView(p, u);
+        blocks.requireNotBlocked(u, p.getUser().getId(), "Post not found");
         var existing = likes.findByUserIdAndPostId(u.getId(), p.getId());
         boolean liked;
         if (existing.isPresent()) {

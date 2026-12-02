@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { getAccessToken, getRefreshToken, loadPersistedSession } from './lib/session';
 import { fail, makePost, me, mockApi, ok, renderApp } from './test/helpers';
 
 beforeEach(() => {
@@ -14,14 +15,14 @@ const signedIn = { 'GET /users/me': () => ok(me), 'GET /stories': () => ok([]) }
 describe('authentication and protected routes', () => {
   it('sends a visitor without a session to the sign-in page', async () => {
     mockApi({ 'GET /users/me': () => fail(401, 'Please sign in') });
-    renderApp('/');
+    renderApp('/', { anonymous: true });
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
   });
 
   it('guards every private route, not only the home page', async () => {
     mockApi({ 'GET /users/me': () => fail(401, 'Please sign in') });
     for (const path of ['/explore', '/create', '/profile', '/profile/edit', '/u/5', '/posts/1/comments']) {
-      const { unmount } = renderApp(path);
+      const { unmount } = renderApp(path, { anonymous: true });
       expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
       unmount();
     }
@@ -39,7 +40,7 @@ describe('authentication and protected routes', () => {
 
   it('validates before calling the server', async () => {
     const calls = mockApi({ 'GET /users/me': () => fail(401, 'no') });
-    renderApp('/login');
+    renderApp('/login', { anonymous: true });
     await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('Enter a valid email address.')).toBeInTheDocument();
     expect(screen.getByText('Enter your password.')).toBeInTheDocument();
@@ -48,7 +49,7 @@ describe('authentication and protected routes', () => {
 
   it('shows the server message for wrong credentials and stays on the page', async () => {
     mockApi({ 'GET /users/me': () => fail(401, 'no'), 'POST /auth/login': () => fail(401, 'Invalid email or password') });
-    renderApp('/login');
+    renderApp('/login', { anonymous: true });
     await userEvent.type(await screen.findByLabelText('Email'), 'maya@example.com');
     await userEvent.type(screen.getByLabelText('Password'), 'wrongpass');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -66,7 +67,7 @@ describe('authentication and protected routes', () => {
       },
       'GET /stories': () => ok([]),
     });
-    renderApp('/explore');
+    renderApp('/explore', { anonymous: true });
     await userEvent.type(await screen.findByLabelText('Email'), 'maya@example.com');
     await userEvent.type(screen.getByLabelText('Password'), 'longenough');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -85,7 +86,7 @@ describe('authentication and protected routes', () => {
       'GET /posts': () => ok([]),
       'GET /stories': () => ok([]),
     });
-    renderApp('/register');
+    renderApp('/register', { anonymous: true });
     await userEvent.type(await screen.findByLabelText('Display name'), 'Maya');
     await userEvent.type(screen.getByLabelText('Username'), 'maya_1');
     await userEvent.type(screen.getByLabelText('Email'), 'maya@example.com');
@@ -118,6 +119,75 @@ describe('authentication and protected routes', () => {
     mockApi({ 'GET /users/me': () => fail(401, 'expired'), 'GET /users/search': () => fail(401, 'expired') });
     await userEvent.type(await screen.findByLabelText('Search people'), 'sam');
     expect(await screen.findByText('Your session expired. Please sign in again.')).toBeInTheDocument();
+  });
+});
+
+describe('session persistence', () => {
+  it('with no stored session a fresh load goes to sign-in without asking the server', async () => {
+    const calls = mockApi({ 'GET /users/me': () => ok(me) });
+    renderApp('/', { anonymous: true });
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
+    expect(calls.some(c => c.url === '/users/me')).toBe(false);
+  });
+
+  it('after a reload the stored refresh token restores the session without showing sign-in', async () => {
+    sessionStorage.setItem('vs_rt', 'stored-refresh');
+    loadPersistedSession(); // what a page reload does: memory is empty, sessionStorage survives
+    expect(getAccessToken()).toBeNull();
+    const calls = mockApi({
+      'GET /users/me': ({ config }) => (String(config.headers.get('Authorization')) === 'Bearer renewed-access' ? ok(me) : fail(401, 'no token')),
+      'POST /auth/refresh': () => ok({ token: 'renewed-access', refreshToken: 'rotated-refresh', user: me }),
+      'GET /stories': () => ok([]),
+      'GET /posts': () => ok([makePost()]),
+    });
+    renderApp('/', { keepStoredSession: true });
+    expect(await screen.findByText('Sunset at the pier')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Welcome back' })).not.toBeInTheDocument();
+    expect(calls.find(c => c.url === '/auth/refresh')?.data).toEqual({ refreshToken: 'stored-refresh' });
+    expect(sessionStorage.getItem('vs_rt')).toBe('rotated-refresh');
+  });
+
+  it('after a reload a rejected refresh token clears storage and shows sign-in', async () => {
+    sessionStorage.setItem('vs_rt', 'revoked');
+    loadPersistedSession();
+    mockApi({ 'GET /users/me': () => fail(401, 'no token'), 'POST /auth/refresh': () => fail(401, 'Session expired') });
+    renderApp('/', { keepStoredSession: true });
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
+    expect(sessionStorage.getItem('vs_rt')).toBeNull();
+    expect(getRefreshToken()).toBeNull();
+  });
+
+  it('after a reload a server outage keeps the stored session and offers a retry', async () => {
+    sessionStorage.setItem('vs_rt', 'still-good');
+    loadPersistedSession();
+    mockApi({ 'GET /users/me': () => fail(401, 'no token'), 'POST /auth/refresh': () => fail(503, 'down') });
+    renderApp('/', { keepStoredSession: true });
+    expect(await screen.findByText(/Cannot reach the VibeSphere server/)).toBeInTheDocument();
+    expect(sessionStorage.getItem('vs_rt')).toBe('still-good');
+  });
+
+  it('sends the refresh token to the server on sign-out so the session can be revoked', async () => {
+    const calls = mockApi({ ...signedIn, 'GET /users/1': () => ok(myProfile), 'GET /users/1/posts': () => ok([]), 'POST /auth/logout': () => ok({}) });
+    renderApp('/profile');
+    await screen.findByRole('heading', { name: 'Maya' });
+    await userEvent.click(screen.getAllByRole('button', { name: 'Sign out' })[0]);
+    const dialog = await screen.findByRole('dialog', { name: 'Sign out?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('heading', { name: 'Welcome back' });
+    await waitFor(() => expect(calls.find(c => c.url === '/auth/logout')?.data).toEqual({ refreshToken: 'test-refresh' }));
+  });
+
+  it('renews the access token silently when it expires and keeps the user signed in', async () => {
+    let fresh = false;
+    mockApi({
+      'GET /users/me': () => ok(me),
+      'GET /stories': () => ok([]),
+      'POST /auth/refresh': () => ((fresh = true), ok({ token: 'new-access', refreshToken: 'new-refresh', user: me })),
+      'GET /posts': ({ config }) => (fresh && String(config.headers.get('Authorization')) === 'Bearer new-access' ? ok([makePost()]) : fail(401, 'expired')),
+    });
+    renderApp('/');
+    expect(await screen.findByText('Sunset at the pier')).toBeInTheDocument();
+    expect(screen.queryByText('Your session expired. Please sign in again.')).not.toBeInTheDocument();
   });
 });
 

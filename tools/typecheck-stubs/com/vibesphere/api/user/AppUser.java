@@ -1,0 +1,1 @@
+package com.vibesphere.api.user; import com.vibesphere.api.security.Role; public class AppUser { public Long getId(){return null;} public String getUsername(){return null;} public String getDisplayName(){return null;} public Role getRole(){return null;} }

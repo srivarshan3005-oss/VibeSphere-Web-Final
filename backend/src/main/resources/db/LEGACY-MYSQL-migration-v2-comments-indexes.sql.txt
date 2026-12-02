@@ -1,3 +1,7 @@
+-- LEGACY / NOT APPLICABLE: this script uses MySQL-only syntax (AUTO_INCREMENT, DELIMITER, stored procedures) and CANNOT run on PostgreSQL,
+-- which is the database this project actually uses. It is kept only for history and renamed .txt so nothing can run it by accident.
+-- The comments table/indexes are created by Hibernate from the Comment entity. See docs/DATABASE.md.
+
 -- VibeSphere schema update v2: comments table + query indexes.  ADDITIVE and SAFE TO RE-RUN.
 --
 -- When do I need this?  Normally never in local development: with spring.jpa.hibernate.ddl-auto=update the backend

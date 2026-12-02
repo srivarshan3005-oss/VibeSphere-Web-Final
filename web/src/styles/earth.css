@@ -1,0 +1,20 @@
+/* Mission Earth. Status is always conveyed by text as well as colour. */
+.earth-status { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; border: 1px solid currentColor; }
+.earth-status-REPORTED { color: #7a4b00; background: #fff4de; }
+.earth-status-ESTIMATED { color: #214a8a; background: #e6eefc; }
+.earth-status-VERIFIED { color: #14572b; background: #e6f7ec; }
+.earth-note { border-left: 4px solid #7a4b00; padding: 8px 12px; margin: 12px 0; background: #fff4de; color: #3b2600; }
+.earth-figure { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--border, #ddd); }
+.earth-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+@media (prefers-color-scheme: dark) {
+  .earth-status-REPORTED { color: #ffd591; background: #3b2a08; }
+  .earth-status-ESTIMATED { color: #b9d0ff; background: #14264a; }
+  .earth-status-VERIFIED { color: #a5e4bb; background: #0f3a20; }
+  .earth-note { background: #3b2a08; color: #ffe7bd; border-left-color: #ffd591; }
+}
+
+/* Notifications */
+.notif-link { position: relative; }
+.notif-badge { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #c0264b; color: #fff; font-size: 0.7rem; line-height: 18px; text-align: center; }
+.notif-unread { font-weight: 600; }
+.notif-read { opacity: 0.8; }

@@ -5,6 +5,7 @@ import Icon from './Icon';
 import Menu, { type MenuItem } from './Menu';
 import type { Post } from '../lib/api';
 import { resolveMediaUrl } from '../lib/config';
+import SecureImage from './SecureImage';
 import { compact, timeAgo } from '../lib/format';
 
 type Props = {
@@ -23,6 +24,8 @@ type Props = {
 function PostCard({ post, isOwner, onLike, onEdit, onDelete, onReport, profilePath, hideCommentsLink = false }: Props) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const src = resolveMediaUrl(post.mediaUrl);
+  // Non-public uploads are not readable without authorisation, so they go through the authenticated loader.
+  const needsAuth = post.visibility !== 'PUBLIC' && post.mediaUrl.startsWith('/api/uploads/');
 
   const items: MenuItem[] = isOwner
     ? [
@@ -51,6 +54,8 @@ function PostCard({ post, isOwner, onLike, onEdit, onDelete, onReport, profilePa
           <Icon name="image" size={40} />
           <span>Image unavailable</span>
         </div>
+      ) : needsAuth ? (
+        <SecureImage className="post-media" src={src} alt={post.caption || `Photo by ${post.displayName}`} onFail={() => setFailedSrc(src)} />
       ) : (
         <img className="post-media" src={src} alt={post.caption || `Photo by ${post.displayName}`} loading="lazy" onError={() => setFailedSrc(src)} />
       )}

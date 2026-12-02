@@ -1,0 +1,1 @@
+package com.vibesphere.api.safety; public interface ReportRepository extends org.springframework.data.jpa.repository.JpaRepository<Report,Long> { boolean existsByReporter_IdAndTargetTypeAndTargetIdAndStatus(Long r,String t,Long id,String s); }

@@ -1,0 +1,1 @@
+package org.springframework.http; public enum HttpStatus implements HttpStatusCode { OK, CREATED, NO_CONTENT, BAD_REQUEST, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT; public int value(){return ordinal();} }

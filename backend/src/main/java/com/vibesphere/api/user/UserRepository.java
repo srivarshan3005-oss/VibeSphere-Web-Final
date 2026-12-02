@@ -7,5 +7,8 @@ public interface UserRepository extends JpaRepository<AppUser,Long> {
  Optional<AppUser> findByUsernameIgnoreCase(String username);
  boolean existsByEmailIgnoreCase(String email);
  boolean existsByUsernameIgnoreCase(String username);
+ boolean existsByRole(String role);
+ long countByRole(String role);
+ boolean existsByAvatarUrl(String avatarUrl);
  List<AppUser> findTop20ByUsernameContainingIgnoreCaseOrDisplayNameContainingIgnoreCase(String username,String displayName);
 }

@@ -1,0 +1,154 @@
+name: CI
+
+on:
+  push:
+    branches: [feature/vibesphere-2-possibility-network]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Unit and component tests
+        run: npm test
+      - run: npm run build
+      - name: Dependency audit (production deps, high+)
+        run: npm audit --omit=dev --audit-level=high
+
+  database:
+    # Applies every migration in order to an empty PostgreSQL, re-runs them (idempotence) and exercises rollback.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: vibesphere_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci -d vibesphere_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: ci
+      PGPASSWORD: ci-only-password
+      PGDATABASE: vibesphere_ci
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migrations on a fresh database
+        run: |
+          set -e
+          for f in $(ls backend/db/postgres/*.sql | grep -v rollback | sort); do
+            echo "== $f"; psql -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+      - name: Re-run all migrations (must be idempotent)
+        run: |
+          set -e
+          for f in $(ls backend/db/postgres/*.sql | grep -v rollback | sort); do psql -v ON_ERROR_STOP=1 -q -f "$f" > /dev/null; done
+      - name: Rollback and re-apply Life Branch (003)
+        run: |
+          set -e
+          psql -v ON_ERROR_STOP=1 -q -f backend/db/postgres/003_life_branch_rollback.sql
+          psql -v ON_ERROR_STOP=1 -q -f backend/db/postgres/003_life_branch_additive.sql
+      - name: Rollback and re-apply Humanity Mind (004)
+        run: |
+          set -e
+          psql -v ON_ERROR_STOP=1 -q -f backend/db/postgres/004_humanity_mind_rollback.sql
+          psql -v ON_ERROR_STOP=1 -q -f backend/db/postgres/004_humanity_mind_additive.sql
+      - name: Rollback and re-apply Mission Earth (005)
+        run: |
+          set -e
+          psql -v ON_ERROR_STOP=1 -q -f backend/db/postgres/005_mission_earth_rollback.sql
+          psql -v ON_ERROR_STOP=1 -q -f backend/db/postgres/005_mission_earth_additive.sql
+      - name: Rollback and re-apply notifications (006)
+        run: |
+          set -e
+          psql -v ON_ERROR_STOP=1 -q -f backend/db/postgres/006_notifications_rollback.sql
+          psql -v ON_ERROR_STOP=1 -q -f backend/db/postgres/006_notifications_additive.sql
+      - name: Constraint tests (006)
+        run: psql -v ON_ERROR_STOP=1 -q -f backend/db/tests/006_notifications_constraints.sql
+      - name: Entity fields exist in the migrated schema
+        run: python3 scripts/check_entities_vs_schema.py
+      - name: Constraint tests (005)
+        run: psql -v ON_ERROR_STOP=1 -q -f backend/db/tests/005_mission_earth_constraints.sql
+      - name: Expected table count
+        run: |
+          n=$(psql -Atc "select count(*) from information_schema.tables where table_schema='public'")
+          echo "tables: $n"; test "$n" -ge 43
+
+  backend:
+    # Needs access to Maven Central, which GitHub-hosted runners have. Hibernate runs ddl-auto=validate against the
+    # migrated PostgreSQL in the ValidateSchema step so entity/SQL drift fails the build.
+    runs-on: ubuntu-latest
+    needs: database
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: vibesphere_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci -d vibesphere_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Test-only values for the migration step. Nothing here is a real secret.
+      PGHOST: localhost
+      PGUSER: ci
+      PGPASSWORD: ci-only-password
+      PGDATABASE: vibesphere_ci
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Compile
+        run: mvn -B -ntp -DskipTests compile
+      - name: Unit tests
+        env:
+          JWT_SECRET: ci-test-only-jwt-secret-0123456789-0123456789-0123456789
+        run: mvn -B -ntp test
+      - name: Apply migrations for schema validation
+        working-directory: .
+        run: |
+          set -e
+          for f in $(ls backend/db/postgres/*.sql | grep -v rollback | sort); do psql -v ON_ERROR_STOP=1 -q -f "$f"; done
+      - name: Hibernate schema validation against migrated PostgreSQL
+        env:
+          SCHEMA_VALIDATION: 'true'
+          JWT_SECRET: ci-test-only-jwt-secret-0123456789-0123456789-0123456789
+          DB_URL: jdbc:postgresql://localhost:5432/vibesphere_ci
+          DB_USERNAME: ci
+          DB_PASSWORD: ci-only-password
+        run: mvn -B -ntp test -Dtest=SchemaValidationTest
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: backend/target/surefire-reports
+          if-no-files-found: warn

@@ -11,6 +11,7 @@ import { useAuth } from '../auth/authContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { api, getErrorMessage, type Post, type PostComment } from '../lib/api';
 import { resolveMediaUrl } from '../lib/config';
+import SecureImage from '../components/SecureImage';
 import { emitPostEvent } from '../lib/events';
 import PageHeader from './PageHeader';
 import NotFoundPage from './NotFoundPage';
@@ -28,7 +29,13 @@ function PostSummary({ post }: { post: Post }) {
   const src = resolveMediaUrl(post.mediaUrl);
   return (
     <div className="card summary">
-      {src ? <img className="summary-img" src={src} alt="" /> : null}
+      {src ? (
+        post.visibility !== 'PUBLIC' && post.mediaUrl.startsWith('/api/uploads/') ? (
+          <SecureImage className="summary-img" src={src} alt="" />
+        ) : (
+          <img className="summary-img" src={src} alt="" />
+        )
+      ) : null}
       <div className="summary-text">
         <p className="summary-author">
           <Avatar name={post.displayName} uri={post.avatarUrl} size={28} /> <span>@{post.username}</span>

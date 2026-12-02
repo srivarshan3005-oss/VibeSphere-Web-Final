@@ -32,4 +32,17 @@ class JwtServiceTest {
         assertThrows(IllegalArgumentException.class, () -> new JwtService("short", 1000));
         assertThrows(IllegalArgumentException.class, () -> new JwtService(null, 1000));
     }
+
+    @Test void accessTokenCarriesTokenVersion() {
+        JwtService jwt = new JwtService(SECRET, 60_000);
+        String token = jwt.generateAccess("a@b.co", 7L, 3);
+        assertTrue(jwt.isValid(token));
+        assertEquals("a@b.co", jwt.extractSubject(token));
+        assertEquals(3, jwt.extractTokenVersion(token));
+    }
+
+    @Test void legacyTokenHasNoTokenVersion() {
+        JwtService jwt = new JwtService(SECRET, 60_000);
+        assertNull(jwt.extractTokenVersion(jwt.generate("a@b.co")));
+    }
 }
