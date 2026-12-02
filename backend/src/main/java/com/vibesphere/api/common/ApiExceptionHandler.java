@@ -1,5 +1,6 @@
 package com.vibesphere.api.common;
 
+import com.vibesphere.api.security.RateLimitExceededException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
@@ -57,6 +58,13 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiError> tooLarge(MaxUploadSizeExceededException e) {
         return build(HttpStatus.PAYLOAD_TOO_LARGE, "File is too large (max 5 MB)", Map.of());
+    }
+
+    /** 429 with a Retry-After header (more specific than the generic ResponseStatusException handler below). */
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ApiError> rateLimited(RateLimitExceededException e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", String.valueOf(e.getRetryAfterSeconds()))
+                .body(new ApiError(Instant.now(), 429, HttpStatus.TOO_MANY_REQUESTS.getReasonPhrase(), e.getReason(), Map.of()));
     }
 
     @ExceptionHandler(ResponseStatusException.class)

@@ -1,0 +1,175 @@
+/* Possibility Worlds. Uses the shared design tokens from tokens.css. */
+
+.world-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
+
+.world-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.world-card-link {
+  display: block;
+  padding: var(--space-4);
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-m);
+}
+
+.world-card-link:hover,
+.world-card-link:focus-visible {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.world-card-title {
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.world-card-desc {
+  color: var(--muted);
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.world-card-meta {
+  color: var(--muted);
+  font-size: var(--step--1);
+  margin: 0;
+}
+
+.world-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.field-label {
+  font-weight: 600;
+  font-size: var(--step--1);
+}
+
+.world-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--space-2);
+}
+
+.world-tab {
+  background: none;
+  border: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-s);
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+}
+
+.world-tab[aria-selected="true"] {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.world-section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.world-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+
+.world-row-text {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.world-row-title {
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.world-row-meta {
+  color: var(--muted);
+  font-size: var(--step--1);
+  margin: var(--space-1) 0 0;
+}
+
+.world-badge {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  font-size: var(--step--1);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.world-badge-risk { background: #fde7ee; color: #8a1839; }
+.world-badge-opportunity { background: #e6f7ec; color: #14572b; }
+
+.simulation-result {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  padding: var(--space-4);
+  background: var(--surface);
+}
+
+.simulation-result dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-3) 0 0;
+}
+
+.simulation-result dt { color: var(--muted); }
+.simulation-result dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.simulation-note {
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world-card-link { transition: none; }
+}
+
+.scenario-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.scenario-tree-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}

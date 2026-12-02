@@ -1,0 +1,1 @@
+package org.springframework.web.server; import org.springframework.http.HttpStatus; public class ResponseStatusException extends RuntimeException { public org.springframework.http.HttpStatusCode getStatusCode(){return null;} public ResponseStatusException(HttpStatus s){super(s.name());} public ResponseStatusException(HttpStatus s,String r){super(r);} }

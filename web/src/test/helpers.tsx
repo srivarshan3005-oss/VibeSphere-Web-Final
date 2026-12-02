@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import App from '../App';
 import AuthProvider from '../auth/AuthProvider';
 import { api, type Post, type User } from '../lib/api';
+import { clearTokens, setTokens } from '../lib/session';
 import ThemeProvider from '../theme/ThemeProvider';
 
 export type MockResult = { status: number; data?: unknown } | { network: true };
@@ -62,7 +63,18 @@ export function makePost(over: Partial<Post> = {}): Post {
   };
 }
 
-export function renderApp(path = '/') {
+/**
+ * A test chooses its starting point explicitly:
+ * default = a session already exists in memory (the app asks GET /users/me who it is);
+ * `anonymous: true` = fresh page load with no session (the app goes straight to sign-in);
+ * `keepStoredSession: true` = a reloaded page: the test has already put a refresh token in sessionStorage and called
+ * loadPersistedSession(), so neither clear nor set anything here.
+ */
+export function renderApp(path = '/', opts: { anonymous?: boolean; keepStoredSession?: boolean } = {}) {
+  if (opts.keepStoredSession) {
+    /* keep exactly what the test prepared */
+  } else if (opts.anonymous) clearTokens();
+  else setTokens('test-access', 'test-refresh');
   return render(
     <ThemeProvider>
       <MemoryRouter initialEntries={[path]}>

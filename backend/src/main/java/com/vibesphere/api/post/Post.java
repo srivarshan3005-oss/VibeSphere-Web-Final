@@ -2,7 +2,7 @@ package com.vibesphere.api.post;
 import com.vibesphere.api.user.AppUser;
 import jakarta.persistence.*;
 import java.time.Instant;
-@Entity @Table(name="posts")
+@Entity @Table(name="posts",indexes=@Index(name="idx_posts_media_url",columnList="media_url"))
 public class Post {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="user_id") private AppUser user;

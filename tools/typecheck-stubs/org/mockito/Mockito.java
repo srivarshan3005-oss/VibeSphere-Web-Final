@@ -1,0 +1,1 @@
+package org.mockito; public class Mockito { public static <T> T mock(Class<T> c){return null;} public static <T> OngoingStubbing<T> when(T t){return null;} public static <T> T verify(T t){return t;} public static <T> T any(){return null;} public static long anyLong(){return 0;} public static <T> T eq(T t){return t;} }

@@ -1,0 +1,1 @@
+package com.vibesphere.api.user; import java.util.Optional; public interface UserRepository extends org.springframework.data.jpa.repository.JpaRepository<AppUser,Long> { Optional<AppUser> findByEmailIgnoreCase(String e); Optional<AppUser> findByUsernameIgnoreCase(String u); }

@@ -18,6 +18,9 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     @EntityGraph(attributePaths = "user")
     Optional<Comment> findWithUserById(Long id);
 
+    @EntityGraph(attributePaths = "user")
+    List<Comment> findByPostIdAndUser_IdNotIn(Long postId, Collection<Long> excludedUserIds, Pageable pageable);
+
     void deleteByPostId(Long postId);
     void deleteByParentId(Long parentId);
 

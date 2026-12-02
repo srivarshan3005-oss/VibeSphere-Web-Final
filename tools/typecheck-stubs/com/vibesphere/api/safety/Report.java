@@ -1,0 +1,1 @@
+package com.vibesphere.api.safety; import com.vibesphere.api.user.AppUser; public class Report { public Report(AppUser r,String t,Long id,String reason,String d){} public Long getId(){return null;} public String getStatus(){return null;} public String getTargetType(){return null;} public Long getTargetId(){return null;} }

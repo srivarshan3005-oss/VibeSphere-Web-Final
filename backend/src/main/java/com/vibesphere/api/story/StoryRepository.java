@@ -11,4 +11,9 @@ public interface StoryRepository extends JpaRepository<Story, Long> {
     // otherwise reading story.getUser().getUsername() after the repository call throws LazyInitializationException.
     @EntityGraph(attributePaths = "user")
     List<Story> findTop100ByExpiresAtAfterOrderByCreatedAtDesc(Instant now);
+
+    @EntityGraph(attributePaths = "user")
+    List<Story> findTop100ByExpiresAtAfterAndUser_IdNotInOrderByCreatedAtDesc(Instant now, java.util.Collection<Long> excludedUserIds);
+
+    boolean existsByMediaUrlAndExpiresAtAfter(String mediaUrl, Instant now);
 }

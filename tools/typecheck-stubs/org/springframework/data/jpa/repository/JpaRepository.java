@@ -1,0 +1,1 @@
+package org.springframework.data.jpa.repository; import java.util.*; public interface JpaRepository<T,ID> { Optional<T> findById(ID id); <S extends T> S save(S e); void delete(T e); List<T> findAll(); long count(); boolean existsById(ID id); }

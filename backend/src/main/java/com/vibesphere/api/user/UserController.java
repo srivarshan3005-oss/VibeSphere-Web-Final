@@ -1,6 +1,7 @@
 package com.vibesphere.api.user;
 
 import com.vibesphere.api.post.PostController;
+import com.vibesphere.api.safety.BlockService;
 import com.vibesphere.api.post.PostDto;
 import com.vibesphere.api.post.PostRepository;
 import com.vibesphere.api.post.PostService;
@@ -28,8 +29,10 @@ public class UserController {
     private final FollowRepository follows;
     private final PostRepository posts;
     private final PostService postService;
+    private final BlockService blocks;
 
-    public UserController(UserRepository users, FollowRepository follows, PostRepository posts, PostService postService) {
+    public UserController(UserRepository users, FollowRepository follows, PostRepository posts, PostService postService, BlockService blocks) {
+        this.blocks = blocks;
         this.users = users;
         this.follows = follows;
         this.posts = posts;
@@ -46,11 +49,12 @@ public class UserController {
     }
 
     @GetMapping("/search")
-    public List<PublicUserDto> search(@RequestParam(defaultValue = "") String q) {
+    public List<PublicUserDto> search(Authentication a, @RequestParam(defaultValue = "") String q) {
         String term = q.trim();
         if (term.length() < 2) return List.of(); // never list the whole user table
+        var hidden = blocks.hiddenFor(currentUser(a).getId());
         return users.findTop20ByUsernameContainingIgnoreCaseOrDisplayNameContainingIgnoreCase(term, term).stream()
-                .filter(AppUser::isActive).map(PublicUserDto::from).toList();
+                .filter(AppUser::isActive).filter(u -> !hidden.contains(u.getId())).map(PublicUserDto::from).toList();
     }
 
     @PutMapping("/me")
@@ -71,6 +75,7 @@ public class UserController {
         AppUser from = currentUser(a);
         AppUser to = users.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         if (from.getId().equals(to.getId())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot follow yourself");
+        blocks.requireNotBlocked(from, to.getId(), "User not found");
         boolean now = follows.findByFollowerIdAndFollowedId(from.getId(), to.getId()).map(f -> {
             follows.delete(f);
             return false;
@@ -86,6 +91,7 @@ public class UserController {
     public ProfileDto profile(Authentication a, @PathVariable Long id) {
         AppUser me = currentUser(a);
         AppUser u = users.findById(id).filter(AppUser::isActive).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        blocks.requireNotBlocked(me, id, "User not found");
         return new ProfileDto(u.getId(), u.getUsername(), u.getDisplayName(), u.getBio(), u.getAvatarUrl(), u.getCreatedAt(),
                 posts.countByUser_Id(id), follows.countByFollowedId(id), follows.countByFollowerId(id),
                 follows.existsByFollowerIdAndFollowedId(me.getId(), id), me.getId().equals(id));
@@ -96,6 +102,7 @@ public class UserController {
     public List<PostDto> userPosts(Authentication a, @PathVariable Long id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         AppUser me = currentUser(a);
         if (!users.existsById(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+        blocks.requireNotBlocked(me, id, "User not found");
         var pageable = PostController.page(page, size);
         // Owners see everything they posted; everyone else sees PUBLIC posts only.
         var list = me.getId().equals(id) ? posts.findByUser_Id(id, pageable) : posts.findByUser_IdAndVisibility(id, "PUBLIC", pageable);

@@ -1,24 +1,24 @@
 # VibeSphere (web)
 
-Browser version of VibeSphere: **React + TypeScript + Vite + React Router + Axios** frontend (`web/`) on the existing **Spring Boot + MySQL** backend (`backend/`). No Expo, no React Native, no Android/iOS folders or tools.
+Browser version of VibeSphere: **React + TypeScript + Vite + React Router + Axios** frontend (`web/`) on the existing **Spring Boot + PostgreSQL** backend (`backend/`). No Expo, no React Native, no Android/iOS folders or tools.
 
 ```
 VibeSphere/
   web/       React app (npm)            -> http://localhost:5173
   backend/   Spring Boot API (Maven)    -> http://localhost:8080/api
-  docs/      API.md, TESTING.md, KNOWN_LIMITATIONS.md
+  docs/      API, DATABASE, SECURITY, DEPLOYMENT, TESTING, KNOWN_LIMITATIONS, MILESTONE_1, FEATURE_REGISTRY
 ```
 
 ## Requirements (Windows 11)
 - **Node.js 20.19+ or 22+** and npm (`node -v`)
 - **JDK 21** and **Maven 3.9+** for the backend
-- **MySQL 8** (local install, or Docker Desktop: command below)
+- **PostgreSQL 16** (local install, or Docker Desktop: command below)
 
-## 1. MySQL
+## 1. PostgreSQL
 ```cmd
-docker run --name vibesphere-mysql -e MYSQL_ROOT_PASSWORD=choose-a-password -e MYSQL_DATABASE=vibesphere_db -p 3306:3306 -d mysql:8.4
+docker run --name vibesphere-pg -e POSTGRES_PASSWORD=choose-a-password -e POSTGRES_DB=vibesphere_db -p 5432:5432 -d postgres:16
 ```
-Later: `docker start vibesphere-mysql`. Without Docker, create an empty database `vibesphere_db` in your own MySQL. Tables are created automatically on first backend start (`ddl-auto=update`, local development only). Optional manual SQL: `backend\src\main\resources\db\migration-v2-comments-indexes.sql`.
+Later: `docker start vibesphere-pg`. Without Docker, create an empty database `vibesphere_db` in your own PostgreSQL. On a **fresh local database** the tables are created automatically on first backend start (`ddl-auto=update`, development only). For production use profile `prod` (schema validation only) and the SQL in `backend/db/postgres/`: see `docs/MILESTONE_1.md` and `docs/DATABASE.md`. (The old `migration-v2-comments-indexes.sql` was MySQL-only and has been retired to `*.sql.txt`.)
 
 ## 2. Backend (Command Prompt A)
 `JWT_SECRET` has no default; the API refuses to start without a random value of at least 32 characters. Generate one in PowerShell:
@@ -28,8 +28,8 @@ Later: `docker start vibesphere-mysql`. Without Docker, create an empty database
 Then in **cmd**:
 ```cmd
 cd C:\dev\VibeSphere\backend
-set DB_URL=jdbc:mysql://localhost:3306/vibesphere_db
-set DB_USERNAME=root
+set DB_URL=jdbc:postgresql://localhost:5432/vibesphere_db
+set DB_USERNAME=postgres
 set DB_PASSWORD=choose-a-password
 set JWT_SECRET=paste-the-generated-value-here
 mvn spring-boot:run
@@ -43,7 +43,7 @@ npm.cmd ci
 copy .env.example .env
 npm.cmd run dev
 ```
-Open **http://localhost:5173** (use `localhost`, not `127.0.0.1`, so the session cookie counts as same-site). Register an account and use it.
+Open **http://localhost:5173** . Register an account and use it. Sessions live in memory only, so **reloading the page signs you out** (by design, see Security model).
 
 `web\.env` only holds `VITE_API_URL` (default `http://localhost:8080/api`). It contains no secrets; JWT secret and database credentials exist only in the backend's environment.
 
@@ -53,13 +53,14 @@ Open **http://localhost:5173** (use `localhost`, not `127.0.0.1`, so the session
 | `npm.cmd run dev` | Dev server on port 5173 |
 | `npm.cmd run typecheck` | TypeScript check |
 | `npm.cmd run lint` | ESLint |
-| `npm.cmd test` | Vitest (63 tests) |
+| `npm.cmd test` | Vitest |
 | `npm.cmd run build` | Type-check + production bundle in `web\dist` |
 | `npm.cmd run preview` | Serve the production bundle on port 4173 |
 | `npm.cmd run check` | All of the above in order |
 
 ## Security model
-- Sign-in sets an **HttpOnly, SameSite=Lax cookie** (`vs_session`). The frontend never reads or stores the token (no localStorage/sessionStorage); on load it asks `GET /users/me` who it is. Sign-out calls `POST /auth/logout`, which clears the cookie.
-- Writes authenticated by cookie must carry `X-Requested-With` (CSRF defence in depth). CORS is an explicit origin allow-list with credentials.
-- For HTTPS deployments set `COOKIE_SECURE=true` and add your site to `CORS_ALLOWED_ORIGINS`.
-- Details: `docs/API.md`. What was and was not verified: `docs/TESTING.md`. Gaps: `docs/KNOWN_LIMITATIONS.md`.
+- **Bearer tokens in memory.** Sign-in returns a 15-minute access token and a rotating refresh token. The web app keeps both in JavaScript memory only (never localStorage/sessionStorage/cookies); a short-lived access token is renewed silently using the refresh token. Reloading the page requires signing in again. Reuse of an already-rotated refresh token revokes that whole session family. `POST /auth/logout-all` and admin "revoke sessions" invalidate every token of a user immediately.
+- **Roles** (`VIEWER < CONTRIBUTOR < RESEARCHER < MODERATOR < ADMIN < OWNER`) are enforced by the backend. The first owner comes from the `BOOTSTRAP_OWNER_EMAIL` environment variable.
+- **Login/register/refresh rate limits**, **block filtering** (feed, comments, stories, search, profiles, follows), **private upload access** and a **moderation queue** exist as backend features. Details and limits: `docs/SECURITY.md`.
+- For cross-site hosting (GitHub Pages + separate API) add the site **origin** to `CORS_ALLOWED_ORIGINS`.
+- Compatibility, rollback and the database plan: `docs/MILESTONE_1.md`. What was and was not verified: `docs/TESTING.md`. Gaps: `docs/KNOWN_LIMITATIONS.md`.

@@ -6,3 +6,15 @@
 target/
 node_modules/
 uploads/
+# Private database backups
+*.dump
+*.dump.*
+*.backup
+*.bak
+# Private credentials and certificates
+*.pem
+*.key
+# Runtime logs
+*.log
+.local/
+dist/

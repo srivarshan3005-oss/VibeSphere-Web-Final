@@ -1,5 +1,6 @@
 package com.vibesphere.api.comment;
 
+import com.vibesphere.api.safety.BlockService;
 import com.vibesphere.api.post.Post;
 import com.vibesphere.api.post.PostAccess;
 import com.vibesphere.api.post.PostRepository;
@@ -32,8 +33,10 @@ public class CommentController {
     private final PostRepository posts;
     private final UserRepository users;
     private final PostAccess access;
+    private final BlockService blocks;
 
-    public CommentController(CommentRepository comments, PostRepository posts, UserRepository users, PostAccess access) {
+    public CommentController(CommentRepository comments, PostRepository posts, UserRepository users, PostAccess access, BlockService blocks) {
+        this.blocks = blocks;
         this.comments = comments;
         this.posts = posts;
         this.users = users;
@@ -47,6 +50,7 @@ public class CommentController {
     private Post post(Long id, AppUser viewer) {
         Post p = posts.findWithUserById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Post not found"));
         access.requireView(p, viewer);
+        blocks.requireNotBlocked(viewer, p.getUser().getId(), "Post not found");
         return p;
     }
 
@@ -58,9 +62,12 @@ public class CommentController {
     @GetMapping
     @Transactional(readOnly = true)
     public List<CommentDto> list(Authentication a, @PathVariable Long postId, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
-        post(postId, me(a));
+        AppUser viewer = me(a);
+        post(postId, viewer);
         var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by(Sort.Direction.ASC, "createdAt").and(Sort.by(Sort.Direction.ASC, "id")));
-        return comments.findByPostId(postId, pageable).stream().map(this::dto).toList();
+        var hidden = blocks.hiddenFor(viewer.getId());
+        var found = hidden.isEmpty() ? comments.findByPostId(postId, pageable) : comments.findByPostIdAndUser_IdNotIn(postId, hidden, pageable);
+        return found.stream().map(this::dto).toList();
     }
 
     @PostMapping

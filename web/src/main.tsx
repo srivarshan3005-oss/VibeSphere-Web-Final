@@ -7,6 +7,9 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/layout.css';
 import './styles/components.css';
+import './styles/worlds.css';
+import './styles/life.css';
+import './styles/earth.css';
 import App from './App';
 import AuthProvider from './auth/AuthProvider';
 import ThemeProvider from './theme/ThemeProvider';
@@ -14,7 +17,7 @@ import ThemeProvider from './theme/ThemeProvider';
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <AuthProvider>
           <App />
         </AuthProvider>
