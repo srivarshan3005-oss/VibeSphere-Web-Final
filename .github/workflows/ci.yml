@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [feature/vibesphere-2-possibility-network]
+    branches: [feature/vibesphere-2-possibility-network, integration/dec-02-local-merge]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -145,6 +145,14 @@ jobs:
           DB_USERNAME: ci
           DB_PASSWORD: ci-only-password
         run: mvn -B -ntp test -Dtest=SchemaValidationTest
+      - name: Real HTTP API integration tests against migrated PostgreSQL
+        env:
+          SCHEMA_VALIDATION: 'true'
+          JWT_SECRET: ci-test-only-jwt-secret-0123456789-0123456789-0123456789
+          DB_URL: jdbc:postgresql://localhost:5432/vibesphere_ci
+          DB_USERNAME: ci
+          DB_PASSWORD: ci-only-password
+        run: mvn -B -ntp test -Dtest=ApiIntegrationTest
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
